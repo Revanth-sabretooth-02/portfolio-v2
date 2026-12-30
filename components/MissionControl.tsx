@@ -512,7 +512,7 @@ function CertCard({ c, onOpen, flat = false }: { c: (typeof CERTS)[number]; onOp
 // Upright horizontal turntable: every card only uses rotateY + translateZ (no tilt), then counter-rotates to face the viewer.
 function CertCarousel({ items, onOpen }: { items: typeof CERTS; onOpen: (c: (typeof CERTS)[number]) => void }) {
   const n = items.length;
-  const R = Math.round(135 / Math.tan(Math.PI / n)) + 60;
+  const R = Math.round(118 / Math.tan(Math.PI / n)) + 105;
   const slots = useRef<(HTMLDivElement | null)[]>([]);
   const angle = useRef(0);
   const target = useRef<number | null>(null);
@@ -1228,8 +1228,10 @@ export default function MissionControl() {
               {/* PROFILE PHOTO: drop your image at public/images/profile.jpg (square, 400x400 or larger). */}
               <div className="photo">
                 {photoSrc ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={photoSrc} alt="Revanth P" />
+                  <span className="pi">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photoSrc} alt="Revanth P" />
+                  </span>
                 ) : (
                   <div className="ph" aria-hidden="true">RP</div>
                 )}
@@ -1496,10 +1498,10 @@ export default function MissionControl() {
                 </button>
               ))}
             </div>
-            {ring && certList.length >= 3 ? (
+            {ring && !tall && certList.length >= 3 ? (
               <CertCarousel key={certFilter} items={certList} onOpen={openCert} />
             ) : (
-              <div className="cgrid">
+              <div className={tall ? "cscroll" : "cgrid"}>
                 {certList.map((c) => (
                   <CertCard key={c.name} c={c} onOpen={() => openCert(c)} />
                 ))}
