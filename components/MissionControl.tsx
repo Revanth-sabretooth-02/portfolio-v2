@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-type ModalData = { t: string; s?: string; p?: string; l?: string[]; g?: string[]; href?: string; hl?: string; arch?: string[] };
+type ModalData = { t: string; s?: string; p?: string; l?: string[]; g?: string[]; href?: string; hl?: string; arch?: string[]; pdf?: string; onDownload?: () => void };
 
 const METRICS: { to?: number; suf?: string; text?: string; label: string }[] = [
   { to: 40, suf: "+", label: "GCP projects secured" },
@@ -83,13 +83,14 @@ const NODES = [
 
 const CREDLY = "https://www.credly.com/users/revanth-p.3b054e92";
 
-const CERTS: { name: string; provider: string; year: string; about: string; star?: boolean }[] = [
-  { name: "Professional Cloud Security Engineer", provider: "Google Cloud", year: "2026", about: "Validates the ability to design, build and manage secure infrastructure on Google Cloud: identity, networking, data protection and compliance." },
-  { name: "Professional Cloud Architect", provider: "Google Cloud", year: "2025", about: "Validates the ability to design and plan reliable, secure and cost-aware cloud solution architectures on Google Cloud." },
-  { name: "Associate Cloud Engineer", provider: "Google Cloud", year: "2024", about: "Validates hands-on skills to deploy applications, monitor operations and manage solutions on Google Cloud." },
-  { name: "Cloud Digital Leader", provider: "Google Cloud", year: "2024", about: "Foundational knowledge of cloud concepts and Google Cloud products, and how they help organisations." },
-  { name: "Claude Certified Architect – Foundations", provider: "Anthropic", year: "2026", star: true, about: "Foundations-level credential from Anthropic for designing and building solutions with Claude." },
-  { name: "Cloud Practitioner", provider: "AWS", year: "2024", about: "Foundational understanding of the AWS Cloud: core services, security, pricing and support." },
+const CERTS: { name: string; provider: string; year: string; about: string; star?: boolean; badge?: string }[] = [
+  { name: "Professional Cloud Security Engineer", provider: "Google Cloud", year: "2026", about: "Validates the ability to design, build and manage secure infrastructure on Google Cloud: identity, networking, data protection and compliance." , badge: "/badges/pcse.png" },
+  { name: "Generative AI Leader", provider: "Google Cloud", year: "2026", badge: "/badges/gen-ai-leader.png", about: "Foundational, business-level understanding of how generative AI can transform organisations, and of Google Cloud's gen AI offerings and AI-first approach." },
+  { name: "Professional Cloud Architect", provider: "Google Cloud", year: "2025", about: "Validates the ability to design and plan reliable, secure and cost-aware cloud solution architectures on Google Cloud.", badge: "/badges/pca.png" },
+  { name: "Associate Cloud Engineer", provider: "Google Cloud", year: "2024", about: "Validates hands-on skills to deploy applications, monitor operations and manage solutions on Google Cloud.", badge: "/badges/ace.png" },
+  { name: "Cloud Digital Leader", provider: "Google Cloud", year: "2024", about: "Foundational knowledge of cloud concepts and Google Cloud products, and how they help organisations.", badge: "/badges/cdl.png" },
+  { name: "Claude Certified Architect – Foundations", provider: "Anthropic", year: "2026", star: true, about: "Foundations-level credential from Anthropic for designing and building solutions with Claude.", badge: "/badges/ccaf.png" },
+  { name: "Cloud Practitioner", provider: "AWS", year: "2024", about: "Foundational understanding of the AWS Cloud: core services, security, pricing and support.", badge: "/badges/aws-ccp.png" },
 ];
 
 const SECTIONS = [
@@ -127,7 +128,7 @@ const STORY_STEPS = [
   { year: "2019–2023", title: "Engineering foundations", body: "B.E. in Computer Science at Rajiv Gandhi Institute of Technology, Bengaluru." },
   { year: "2024", title: "Cloud career begins", body: "Joined Searce and earned Associate Cloud Engineer, Cloud Digital Leader and AWS Cloud Practitioner." },
   { year: "2025", title: "Going deeper", body: "Professional Cloud Architect, plus a Zero Trust portfolio gateway built on Firebase and Secret Manager." },
-  { year: "2026", title: "Security and impact", body: "Professional Cloud Security Engineer, Claude Certified Architect, Performer for Q1 2026 and a FinOps assessment engine." },
+  { year: "2026", title: "Security and impact", body: "Professional Cloud Security Engineer, Generative AI Leader, Claude Certified Architect, Performer for Q1 2026 and a FinOps assessment engine." },
 ];
 
 const COMMANDS = [
@@ -183,6 +184,9 @@ const NODE_META: Record<string, string> = {
 
 // [from, to]: "from" feeds "to". Indexes follow the NODES array order.
 const EDGES: [number, number][] = [[0, 1], [1, 2], [5, 2], [3, 5], [4, 3], [6, 4], [6, 0]];
+
+// Drop your photo at public/images/profile.jpg (square, about 600x600). These paths are tried in order.
+const PHOTO_PATHS = ["/images/profile.jpg", "/images/profile.png", "/images/profile.webp", "/profile.jpg", "/profile.png"];
 
 const PILLARS = [
   "Operational Excellence",
@@ -465,6 +469,13 @@ function Logo({ p }: { p: string }) {
 }
 
 function CertCard({ c, onOpen, flat = false }: { c: (typeof CERTS)[number]; onOpen: () => void; flat?: boolean }) {
+  const [badgeOk, setBadgeOk] = useState(false);
+  useEffect(() => {
+    if (!c.badge) return;
+    const im = new window.Image();
+    im.onload = () => setBadgeOk(true);
+    im.src = c.badge;
+  }, [c.badge]);
   const tilt = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (!window.matchMedia("(hover:hover) and (prefers-reduced-motion:no-preference)").matches) return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -482,7 +493,14 @@ function CertCard({ c, onOpen, flat = false }: { c: (typeof CERTS)[number]; onOp
   };
   return (
     <button className={`cc${c.star ? " star" : ""}${flat ? " flat" : ""}`} onClick={onOpen} onMouseMove={flat ? undefined : tilt} onMouseLeave={flat ? undefined : reset}>
-      <Logo p={c.provider} />
+      {badgeOk ? (
+        <span className="lg bd">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={c.badge} alt="" />
+        </span>
+      ) : (
+        <Logo p={c.provider} />
+      )}
       <span className="cy mono">{c.year}</span>
       <span className="cn">{c.name}</span>
       <span className="cm">{c.provider}</span>
@@ -613,12 +631,91 @@ export default function MissionControl() {
     return { x: Math.round(L.cx + L.rx * Math.cos(a)), y: Math.round(L.cy + L.ry * Math.sin(a)) };
   });
   const [ring, setRing] = useState(false);
-  const [photoOk, setPhotoOk] = useState(false);
+  const [photoSrc, setPhotoSrc] = useState<string | null>(null);
   useEffect(() => {
-    const im = new window.Image();
-    im.onload = () => setPhotoOk(true);
-    im.src = "/images/profile.jpg";
+    let alive = true;
+    const tryNext = (i: number) => {
+      if (i >= PHOTO_PATHS.length) return;
+      const im = new window.Image();
+      im.onload = () => alive && setPhotoSrc(PHOTO_PATHS[i]);
+      im.onerror = () => tryNext(i + 1);
+      im.src = PHOTO_PATHS[i];
+    };
+    tryNext(0);
+    return () => {
+      alive = false;
+    };
   }, []);
+
+  // resume: ask for access, then view / download with a personal code
+  const [showReq, setShowReq] = useState(false);
+  const [reqBusy, setReqBusy] = useState(false);
+  const [reqMsg, setReqMsg] = useState("");
+  const [showCode, setShowCode] = useState(false);
+  const [code, setCode] = useState("");
+  const [dlMsg, setDlMsg] = useState("");
+  const [dlBusy, setDlBusy] = useState(false);
+
+  const sendRequest = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const d = new FormData(form);
+    setReqBusy(true);
+    setReqMsg("");
+    try {
+      const res = await fetch("/api/resume/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: d.get("rn"), email: d.get("re"), company: d.get("rc") }),
+      });
+      if (res.ok) {
+        setReqMsg("Request sent. I will email you a personal code soon.");
+        form.reset();
+      } else {
+        const j = await res.json().catch(() => ({}));
+        setReqMsg(j.error || "Could not send. Please use the ticket form below.");
+        if (res.status >= 500) requestAccess();
+      }
+    } catch {
+      setReqMsg("Network error. Please use the ticket form below.");
+    } finally {
+      setReqBusy(false);
+    }
+  };
+
+  const getResume = async (action: "view" | "download") => {
+    setDlBusy(true);
+    setDlMsg("");
+    try {
+      const res = await fetch("/api/resume", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, action }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setDlMsg(j.error || "Could not open the resume.");
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      if (action === "view") {
+        openModal({ t: "Resume", s: "Revanth P · Cloud Reliability Engineer", pdf: url, onDownload: () => getResume("download") });
+      } else {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "Revanth_P_Resume.pdf";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        setDlMsg("Downloaded. Thanks for reading!");
+      }
+    } catch {
+      setDlMsg("Network error. Please try again.");
+    } finally {
+      setDlBusy(false);
+    }
+  };
   const formRef = useRef<HTMLFormElement | null>(null);
 
   const skyRef = useRef<HTMLCanvasElement | null>(null);
@@ -637,6 +734,7 @@ export default function MissionControl() {
     setModal(d);
   };
   const closeModal = () => {
+    if (modal?.pdf) URL.revokeObjectURL(modal.pdf);
     setModal(null);
     lastFocus.current?.focus?.({ preventScroll: true });
   };
@@ -724,7 +822,7 @@ export default function MissionControl() {
     const mt = window.matchMedia("(max-width:760px)");
     const sync = () => {
       setReduce(mr.matches);
-      setRing(mw.matches && !mr.matches);
+      setRing(!mr.matches);
       setTall(mt.matches);
     };
     sync();
@@ -754,9 +852,21 @@ export default function MissionControl() {
   // Scroll progress + sticky story
   useEffect(() => {
     let rafId = 0;
+    const touchFx = window.matchMedia("(hover:none)").matches && !window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+    const tiltEls = touchFx ? Array.from(document.querySelectorAll<HTMLElement>(".pj, .m")) : [];
+    const scrollTilt = () => {
+      const vh = window.innerHeight;
+      tiltEls.forEach((el, i) => {
+        const r = el.getBoundingClientRect();
+        const c = Math.max(-1, Math.min(1, (r.top + r.height / 2 - vh / 2) / vh));
+        el.style.setProperty("--rx", `${(-c * 8).toFixed(2)}deg`);
+        el.style.setProperty("--ry", `${((i % 2 ? 1 : -1) * c * 3).toFixed(2)}deg`);
+      });
+    };
     const frame = () => {
       const y = window.scrollY;
       document.body.style.setProperty("--sy", String(Math.min(y, 3000)));
+      scrollTilt();
       if (progRef.current) {
         const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
         progRef.current.style.transform = `scaleX(${y / max})`;
@@ -883,7 +993,7 @@ export default function MissionControl() {
       c.width = W * d;
       c.height = H * d;
       g.setTransform(d, 0, 0, d, 0, 0);
-      const n = Math.min(700, Math.round((W * H) / 4500));
+      const n = Math.max(110, Math.min(700, Math.round((W * H) / 4500)));
       const L = Math.hypot(W, H), px = H / L, py = W / L;
       stars = Array.from({ length: n }, () => {
         let x = Math.random() * W, y = Math.random() * H;
@@ -933,7 +1043,7 @@ export default function MissionControl() {
         if (palOpen) setPalOpen(false);
       }
       if (modal && e.key === "Tab") {
-        const f = Array.from(document.querySelectorAll<HTMLElement>("#m-x, #m-v, #m-a"));
+        const f = Array.from(document.querySelectorAll<HTMLElement>("#m-x, #m-v, #m-d, #m-a"));
         const k = f.indexOf(document.activeElement as HTMLElement);
         e.preventDefault();
         f[(k + (e.shiftKey ? -1 : 1) + f.length) % f.length]?.focus();
@@ -978,7 +1088,7 @@ export default function MissionControl() {
     if (!f) return;
     (f.elements.namedItem("p") as HTMLSelectElement).value = "P2 Hiring conversation";
     const m = f.elements.namedItem("m") as HTMLTextAreaElement;
-    if (!m.value) m.value = "Hi Revanth, please share your full resume (PDF). Role / company: ";
+    if (!m.value) m.value = "Hi Revanth, please send me an access code for your resume (PDF). Role / company: ";
     f.scrollIntoView({ behavior: "smooth", block: "center" });
     setTimeout(() => m.focus({ preventScroll: true }), 450);
   };
@@ -992,7 +1102,7 @@ export default function MissionControl() {
         "~$24K–$25K a year saved on BigQuery storage, ~20% lower monthly cloud spend",
         "Guardrails and security hardening across 15+ client accounts (40+ GCP projects)",
         "Zero-downtime patching, DR drills, 100+ incidents a month at 100% SLA",
-        "Six certifications, including Professional Cloud Security Engineer and Architect",
+        "Seven certifications, including Professional Cloud Security Engineer and Architect",
         "B.E. Computer Science, VTU, CGPA 7.11",
       ],
       g: ["GCP", "AWS", "Security", "FinOps"],
@@ -1117,9 +1227,9 @@ export default function MissionControl() {
             <div className="card me">
               {/* PROFILE PHOTO: drop your image at public/images/profile.jpg (square, 400x400 or larger). */}
               <div className="photo">
-                {photoOk ? (
+                {photoSrc ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src="/images/profile.jpg" alt="Revanth P" onError={() => setPhotoOk(false)} />
+                  <img src={photoSrc} alt="Revanth P" />
                 ) : (
                   <div className="ph" aria-hidden="true">RP</div>
                 )}
@@ -1438,11 +1548,37 @@ export default function MissionControl() {
                   <span className="mono">1 page · gated</span>
                 </div>
               </div>
-              <p>The full resume is shared on request, so I know who is reading it.</p>
+              <p>Shared on request, so I know who is reading it. Preview the summary, or ask for a personal access code.</p>
               <div className="rs-a">
                 <button className="btn" onClick={previewResume}>Preview</button>
-                <button className="btn hot" onClick={requestAccess}>Request Access</button>
+                <button className="btn hot" onClick={() => setShowReq((v) => !v)} aria-expanded={showReq}>Request Access</button>
               </div>
+              {showReq && (
+                <form className="rs-code rs-req" onSubmit={sendRequest}>
+                  <input name="rn" placeholder="Your name" required autoComplete="name" aria-label="Your name" />
+                  <input name="re" type="email" placeholder="Your email" required autoComplete="email" aria-label="Your email" />
+                  <input name="rc" placeholder="Company (optional)" autoComplete="organization" aria-label="Company" />
+                  <button className="btn hot" type="submit" disabled={reqBusy}>{reqBusy ? "Sending…" : "Send request"}</button>
+                  {reqMsg && <p className="rs-msg" role="status">{reqMsg}</p>}
+                </form>
+              )}
+              <button className="rs-link" onClick={() => setShowCode((v) => !v)} aria-expanded={showCode}>
+                Already have an access code?
+              </button>
+              {showCode && (
+                <form
+                  className="rs-code"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    getResume("view");
+                  }}
+                >
+                  <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Access code" aria-label="Resume access code" autoComplete="off" required />
+                  <button className="btn hot" type="submit" disabled={dlBusy}>{dlBusy ? "Checking…" : "View"}</button>
+                  <button className="btn" type="button" disabled={dlBusy || !code} onClick={() => getResume("download")}>Download</button>
+                  {dlMsg && <p className="rs-msg" role="status">{dlMsg}</p>}
+                </form>
+              )}
             </aside>
           </div>
           <SocialLinks className="links soc-row rv" />
@@ -1461,7 +1597,7 @@ export default function MissionControl() {
           if ((e.target as HTMLElement).id === "mod") closeModal();
         }}
       >
-        <div className={`mbox${modal?.arch ? " wide" : ""}`}>
+        <div className={`mbox${modal?.arch || modal?.pdf ? " wide" : ""}`}>
           <button className="x" id="m-x" ref={closeBtnRef} aria-label="Close" onClick={closeModal}>✕</button>
           <h3 id="m-t">{modal?.t}</h3>
           <div id="m-s" className="mono" style={{ color: "var(--blue)", fontSize: ".85rem", marginTop: 4 }}>{modal?.s}</div>
@@ -1476,6 +1612,10 @@ export default function MissionControl() {
           <ul id="m-l" style={{ color: "var(--mute)", paddingLeft: 18 }}>
             {modal?.l?.map((item) => <li key={item}>{item}</li>)}
           </ul>
+          {modal?.pdf && <iframe className="pdf" src={modal.pdf} title="Resume" />}
+          {modal?.onDownload && (
+            <button className="btn" id="m-d" onClick={modal.onDownload} style={{ marginRight: 10 }}>Download PDF</button>
+          )}
           {modal?.href && (
             <a className="btn" id="m-v" href={modal.href} target="_blank" rel="noreferrer" style={{ marginRight: 10 }}>
               {modal.hl ?? "Open link"}
